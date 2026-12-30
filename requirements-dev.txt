@@ -2,5 +2,3 @@ homeassistant==2026.11.0
 pytest-homeassistant==2026.11.0
 pytest-cov==7.1.0
 ruff==0.17.2
-
-ts3==1.0.11

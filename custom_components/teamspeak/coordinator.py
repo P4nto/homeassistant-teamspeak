@@ -9,18 +9,25 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import update_coordinator
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
     PORT,
     TeamspeakApiClient,
     TeamspeakApiClientAuthenticationError,
+    TeamspeakApiClientCommunicationError,
     TeamspeakApiClientError,
     TeamspeakData,
 )
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__package__)
+
+# Added in HA 2026.12; subclasses UpdateFailed when available.
+_UpdateFailedUnreachable: type[UpdateFailed] = getattr(
+    update_coordinator, "UpdateFailedUnreachable", UpdateFailed
+)
 
 SCAN_INTERVAL = timedelta(seconds=30)
 
@@ -47,19 +54,21 @@ class TeamspeakDataUpdateCoordinator(DataUpdateCoordinator[TeamspeakData]):
         )
 
     async def _async_update_data(self) -> TeamspeakData:
-        """Fetch data from the TeamSpeak server in the executor."""
+        """Fetch data from the TeamSpeak server asynchronously."""
         try:
-            return await self.hass.async_add_executor_job(self.api.get_data)
+            return await self.api.get_data()
         except TeamspeakApiClientAuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 "The TeamSpeak ServerQuery credentials are invalid"
             ) from err
+        except TeamspeakApiClientCommunicationError as err:
+            raise _UpdateFailedUnreachable(str(err)) from err
         except TeamspeakApiClientError as err:
             raise UpdateFailed(str(err)) from err
 
     async def async_close(self) -> None:
-        """Close the API client without blocking the event loop."""
-        await self.hass.async_add_executor_job(self.api.close)
+        """Close the API client asynchronously."""
+        await self.api.close()
 
 
 type TeamspeakConfigEntry = ConfigEntry[TeamspeakDataUpdateCoordinator]

@@ -43,6 +43,19 @@ def test_readme_documents_query_port() -> None:
     assert "ServerQuery port" in text
 
 
+def test_manifest_has_no_third_party_requirements_and_network_connectivity() -> None:
+    """The native client drops ts3 and declares local network connectivity."""
+    manifest = json.loads(Path("custom_components/teamspeak/manifest.json").read_text())
+    assert not manifest.get("requirements")
+    assert manifest["connectivity"] == ["network"]
+
+
+def test_requirements_dev_has_no_ts3() -> None:
+    """Development dependencies no longer pull unmaintained ts3/telnetlib."""
+    text = Path("requirements-dev.txt").read_text()
+    assert "ts3" not in text
+
+
 def test_readme_does_not_overstate_uptime_localization() -> None:
     """Uptime labels are built in for German and English only."""
     text = Path("README.md").read_text()

@@ -20,7 +20,7 @@ async def test_setup_and_unload(hass):
     entry = MockConfigEntry(domain=DOMAIN, data=CONFIG_DATA)
     entry.add_to_hass(hass)
 
-    with patch(COORDINATOR_CLIENT) as client_class:
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
 
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -40,7 +40,7 @@ async def test_setup_and_unload(hass):
     client_class.assert_called_once_with(
         "127.0.0.1", "serveradmin", "secret", port=10011
     )
-    client_class.return_value.close.assert_called_once()
+    client_class.return_value.close.assert_awaited_once()
 
 
 async def test_setup_uses_configured_port(hass):
@@ -51,7 +51,7 @@ async def test_setup_uses_configured_port(hass):
     )
     entry.add_to_hass(hass)
 
-    with patch(COORDINATOR_CLIENT) as client_class:
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
 
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -67,7 +67,7 @@ async def test_setup_defaults_port_for_existing_entries(hass):
     entry = MockConfigEntry(domain=DOMAIN, data=CONFIG_DATA_WITHOUT_PORT)
     entry.add_to_hass(hass)
 
-    with patch(COORDINATOR_CLIENT) as client_class:
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
 
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -84,7 +84,7 @@ async def test_setup_closes_session_when_platform_setup_fails(hass):
     entry.add_to_hass(hass)
 
     with (
-        patch(COORDINATOR_CLIENT) as client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as client_class,
         patch.object(
             hass.config_entries,
             "async_forward_entry_setups",
@@ -95,7 +95,7 @@ async def test_setup_closes_session_when_platform_setup_fails(hass):
         assert not await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    client_class.return_value.close.assert_called_once()
+    client_class.return_value.close.assert_awaited_once()
 
 
 async def test_setup_connection_error(hass):
@@ -103,7 +103,7 @@ async def test_setup_connection_error(hass):
     entry = MockConfigEntry(domain=DOMAIN, data=CONFIG_DATA)
     entry.add_to_hass(hass)
 
-    with patch(COORDINATOR_CLIENT) as client_class:
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.side_effect = (
             TeamspeakApiClientCommunicationError
         )
