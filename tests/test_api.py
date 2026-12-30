@@ -178,6 +178,19 @@ async def test_get_data_strips_host_and_uses_custom_port() -> None:
     assert open_connection.await_args.args[:2] == ("127.0.0.1", 10012)
 
 
+async def test_custom_virtual_server_id_sends_use_sid() -> None:
+    """A non-default virtual server id is selected on every poll."""
+    conn = _FakeConnection()
+    with _open_connections(conn):
+        client = TeamspeakApiClient("127.0.0.1", "u", "p", virtual_server_id=3)
+        await client.get_data()
+        await client.get_data()
+        await client.close()
+
+    uses = [line for line in conn.writer.written if line.startswith(b"use ")]
+    assert uses == [b"use sid=3\n\r", b"use sid=3\n\r"]
+
+
 async def test_session_reused_for_sequential_polls() -> None:
     """A healthy session is reused without logging in again."""
     conn = _FakeConnection()

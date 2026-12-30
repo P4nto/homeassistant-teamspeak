@@ -8,8 +8,12 @@
         "data": {
           "host": "Host",
           "port": "Port",
+          "virtual_server_id": "Virtual server ID",
           "username": "Username",
           "password": "Password"
+        },
+        "data_description": {
+          "virtual_server_id": "ServerQuery sid of the virtual server on a multi-server instance (default: 1)."
         }
       },
       "reauth_confirm": {
@@ -18,6 +22,18 @@
         "data": {
           "username": "Username",
           "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Teamspeak 3 Server",
+        "description": "Change host, ServerQuery port or virtual server ID for {host} (currently using ServerQuery account {username}). To change credentials, use Re-authenticate instead.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "virtual_server_id": "Virtual server ID"
+        },
+        "data_description": {
+          "virtual_server_id": "ServerQuery sid of the virtual server on a multi-server instance (default: 1)."
         }
       }
     },

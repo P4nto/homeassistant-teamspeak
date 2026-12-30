@@ -13,6 +13,15 @@ and the
 
 ## [Unreleased]
 
+### Added
+
+- Configurable virtual server ID (ServerQuery `sid`, default `1`) during setup
+  for TeamSpeak instances with multiple virtual servers.
+- Reconfigure flow to change host, ServerQuery port or virtual server ID of an
+  existing entry without deleting it.
+- Automatic migration of existing config entries to store `virtual_server_id: 1`
+  (config entry `minor_version` 2).
+
 ### Changed
 
 - Replaced the unmaintained `ts3` / `telnetlib` library with a native

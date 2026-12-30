@@ -7,8 +7,9 @@ from unittest.mock import patch
 from homeassistant.const import CONF_PORT
 from pytest_homeassistant.common import MockConfigEntry
 
+import custom_components.teamspeak as ts_init
 from custom_components.teamspeak.api import TeamspeakApiClientCommunicationError
-from custom_components.teamspeak.const import DOMAIN
+from custom_components.teamspeak.const import CONF_VIRTUAL_SERVER_ID, DOMAIN
 
 from .const import CONFIG_DATA, CONFIG_DATA_WITHOUT_PORT, SERVER_DATA
 
@@ -38,7 +39,11 @@ async def test_setup_and_unload(hass):
         await hass.async_block_till_done()
 
     client_class.assert_called_once_with(
-        "127.0.0.1", "serveradmin", "secret", port=10011
+        "127.0.0.1",
+        "serveradmin",
+        "secret",
+        port=10011,
+        virtual_server_id=1,
     )
     client_class.return_value.close.assert_awaited_once()
 
@@ -58,7 +63,36 @@ async def test_setup_uses_configured_port(hass):
         await hass.async_block_till_done()
 
     client_class.assert_called_once_with(
-        "127.0.0.1", "serveradmin", "secret", port=10012
+        "127.0.0.1",
+        "serveradmin",
+        "secret",
+        port=10012,
+        virtual_server_id=1,
+    )
+
+
+async def test_setup_uses_configured_virtual_server_id(hass):
+    """Test that the configured virtual server id (sid) is passed to the client."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**CONFIG_DATA, CONF_VIRTUAL_SERVER_ID: 3},
+        version=1,
+        minor_version=2,
+    )
+    entry.add_to_hass(hass)
+
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
+        client_class.return_value.get_data.return_value = SERVER_DATA
+
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    client_class.assert_called_once_with(
+        "127.0.0.1",
+        "serveradmin",
+        "secret",
+        port=10011,
+        virtual_server_id=3,
     )
 
 
@@ -74,8 +108,46 @@ async def test_setup_defaults_port_for_existing_entries(hass):
         await hass.async_block_till_done()
 
     client_class.assert_called_once_with(
-        "127.0.0.1", "serveradmin", "secret", port=10011
+        "127.0.0.1",
+        "serveradmin",
+        "secret",
+        port=10011,
+        virtual_server_id=1,
     )
+
+
+async def test_migrate_entry_adds_default_virtual_server_id(hass):
+    """Entries from minor version 1 get virtual_server_id=1 on setup."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=CONFIG_DATA,
+        version=1,
+        minor_version=1,
+    )
+    entry.add_to_hass(hass)
+
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
+        client_class.return_value.get_data.return_value = SERVER_DATA
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.minor_version == 2
+    assert entry.data[CONF_VIRTUAL_SERVER_ID] == 1
+    assert entry.data[CONF_PORT] == 10011
+    client_class.assert_called_once_with(
+        "127.0.0.1",
+        "serveradmin",
+        "secret",
+        port=10011,
+        virtual_server_id=1,
+    )
+
+
+async def test_migrate_entry_rejects_future_major_version(hass):
+    """async_migrate_entry refuses unknown major versions."""
+    entry = MockConfigEntry(domain=DOMAIN, data=CONFIG_DATA, version=2)
+
+    assert not await ts_init.async_migrate_entry(hass, entry)
 
 
 async def test_setup_closes_session_when_platform_setup_fails(hass):

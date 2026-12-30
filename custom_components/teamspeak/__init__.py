@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import PLATFORMS
+from .api import VIRTUAL_SERVER_ID
+from .const import CONF_VIRTUAL_SERVER_ID, PLATFORMS
 from .coordinator import TeamspeakConfigEntry, TeamspeakDataUpdateCoordinator
 
 
@@ -30,3 +32,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: TeamspeakConfigEntry) -
         await coordinator.async_shutdown()
         await coordinator.async_close()
     return unloaded
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate config entries from minor version 1 to 2 (virtual_server_id)."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry,
+            data={
+                **entry.data,
+                CONF_VIRTUAL_SERVER_ID: entry.data.get(
+                    CONF_VIRTUAL_SERVER_ID, VIRTUAL_SERVER_ID
+                ),
+            },
+            minor_version=2,
+        )
+    return True
