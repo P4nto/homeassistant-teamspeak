@@ -48,7 +48,13 @@
   "entity": {
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "online": "Online",
+          "offline": "Offline",
+          "starting": "Starting",
+          "stopping": "Stopping"
+        }
       },
       "clients_online": {
         "name": "Clients online"

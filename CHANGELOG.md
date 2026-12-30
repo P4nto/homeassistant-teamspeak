@@ -24,6 +24,18 @@ and the
 
 ### Changed
 
+- **Breaking (templates/statistics):** The uptime sensor now returns numeric
+  seconds (`s`, device class `duration`, state class `measurement`) instead of a
+  preformatted text string. This enables long-term statistics and localized UI
+  formatting, but automations comparing formatted strings (and existing uptime
+  history) need to be adjusted.
+- **Breaking (attributes):** The status sensor now exposes only the flat
+  `serverinfo` fields as attributes. The `clients` and `channels` lists and the
+  nested `serverinfo` wrapper key are removed to keep nicknames and large lists
+  out of state events, WebSocket messages and templates.
+- Built-in German and English state translations for status states (`online`,
+  `offline`, `starting`, `stopping`) are provided for `state_translated` and the
+  UI; the raw state strings remain unchanged for automations.
 - Replaced the unmaintained `ts3` / `telnetlib` library with a native
   asynchronous ServerQuery client. Polls no longer block the executor, enforce
   one overall timeout, reuse one session per entry and close broken sessions

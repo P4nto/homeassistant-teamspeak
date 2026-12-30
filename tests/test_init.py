@@ -33,7 +33,7 @@ async def test_setup_and_unload(hass):
         status = hass.states.get("sensor.test_server_status")
         assert status is not None
         assert status.state == "online"
-        assert status.attributes["serverinfo"]["name"] == "Test Server"
+        assert status.attributes["name"] == "Test Server"
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
