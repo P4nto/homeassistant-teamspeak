@@ -67,8 +67,20 @@ def test_requirements_dev_installs_pytest_homeassistant_bluetooth_extra() -> Non
     assert any(line.startswith("pytest-homeassistant[bluetooth]==") for line in lines)
 
 
-def test_readme_does_not_overstate_uptime_localization() -> None:
-    """Uptime labels are built in for German and English only."""
+def test_readme_documents_uptime_seconds_and_attribute_minimization() -> None:
+    """README documents numeric uptime in seconds and dropped client lists."""
     text = Path("README.md").read_text()
     assert "localized to the Home Assistant language" not in text
-    assert "German and English labels are built in" in text
+    assert "German and English labels are built in" not in text
+    assert "`s`" in text and "duration" in text
+    assert "`clients` and `channels` attributes are no longer exposed" in text
+
+
+def test_status_state_translations_cover_supported_states() -> None:
+    """strings.json and translations stay in sync for status states."""
+    base = Path("custom_components/teamspeak")
+    expected = {"online", "offline", "starting", "stopping"}
+    for relative in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((base / relative).read_text())
+        state_map = data["entity"]["sensor"]["status"]["state"]
+        assert set(state_map) == expected

@@ -50,11 +50,16 @@ The integration creates the following sensors:
 
 Sensor | Description
 -- | --
-Server status | Virtual server status (for example `online`)
+Server status | Virtual server status (`online`, `offline`, `starting` or `stopping`)
 Clients online | Number of active voice clients. ServerQuery connections such as `serveradmin` are not counted.
-Uptime | Uptime in days, hours and minutes; German and English labels are built in
+Uptime | Server uptime as a number in seconds (`s`), with device class `duration` and state class `measurement`. Home Assistant formats it for the UI language and records long-term statistics.
 
-The server status sensor exposes the following information as attributes.
+For the server status sensor, `states('sensor...')` keeps the raw status string
+(`online`, `offline`, `starting`, `stopping`) so automations do not break, while
+`state_translated('sensor...')` and the UI show the localized label.
+
+The server status sensor exposes the following `serverinfo` fields directly as
+attributes.
 
 ### Serverinfo
 
@@ -77,10 +82,17 @@ Attribute | Description
 
 ### Clients and channels
 
-The complete `clientlist` and `channellist` responses are exposed as the
-`clients` and `channels` attributes. These attributes are excluded from the
-Home Assistant recorder history because they can contain client names and large
-lists; they remain available in the current entity state.
+The `clients` and `channels` attributes are no longer exposed on the status
+sensor. This keeps client nicknames, channel names and large lists out of state
+objects, state-change events, the WebSocket API and template contexts. Only the
+small scalar `serverinfo` fields listed above are exposed as attributes.
+
+**Upgrading from 0.5.x (breaking changes for templates):** If an automation or
+dashboard uses the formatted uptime string, switch it to numeric seconds (or use
+`state_translated` / the frontend formatting). If a template reads
+`attributes.clients`, `attributes.channels` or `attributes.serverinfo.<field>`,
+use the flat `<field>` attributes (or query `serverinfo` via the attributes table
+above) instead. Uptime statistics start recording with the new numeric unit.
 
 ## Installation
 
