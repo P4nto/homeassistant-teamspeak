@@ -26,3 +26,11 @@ source = ["custom_components.teamspeak"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.mypy]
+python_version = "3.14"
+files = ["custom_components/teamspeak"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

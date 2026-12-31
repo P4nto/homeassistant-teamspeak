@@ -94,6 +94,7 @@ dashboard uses the formatted uptime string, switch it to numeric seconds (or use
 use the flat `<field>` attributes (or query `serverinfo` via the attributes table
 above) instead. Uptime statistics start recording with the new numeric unit.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 Add this repository as a custom integration repository in the Marketplace, or
@@ -152,6 +153,7 @@ custom_components/teamspeak/
 
 The integration uses a native asynchronous ServerQuery client and has no
 external Python dependencies to install.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -186,12 +188,13 @@ Server**, open the three-dot menu on the integration entry and choose
 with the stored credentials and reloads the entry. To change the ServerQuery
 username or password, use **Re-authenticate**.
 
+<!-- ha-marketplace:exclude-start -->
 ## Local development
 
 The repository includes a Visual Studio Code devcontainer with Python 3.14,
-Home Assistant 2026.11.0, the integration dependencies, Ruff and the test
-dependencies. See [.devcontainer/README.md](.devcontainer/README.md) for
-details.
+Home Assistant 2026.12.4, the integration dependencies, Ruff, mypy, Bandit and
+the test dependencies. See [.devcontainer/README.md](.devcontainer/README.md)
+for details.
 
 ```bash
 git clone https://github.com/P4nto/homeassistant-teamspeak.git
@@ -208,11 +211,18 @@ Useful commands:
 ```bash
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
+.venv/bin/mypy
+.venv/bin/bandit -r custom_components/teamspeak
 .venv/bin/pytest
 .venv/bin/hass -c .devcontainer --script check_config
 ```
 
-Development checks: Ruff, pytest and Hassfest.
+Development checks: Ruff, mypy, Bandit, pytest and Hassfest. These `mypy`,
+`bandit` and `ruff` versions come from `requirements-dev.txt`, which is also the
+single source of pins for the GitLab CI lint jobs. Sections marked with
+`ha-marketplace:exclude-start` / `ha-marketplace:exclude-end` are shown on
+GitHub but omitted from the Home Assistant Marketplace README (HA 2026.12+).
+<!-- ha-marketplace:exclude-end -->
 
 ## Contributions
 

@@ -52,3 +52,89 @@ def test_ci_has_no_legacy_tag_stripping() -> None:
     text = CI_FILE.read_text()
     assert "v?" not in text
     assert "${CI_COMMIT_TAG#v}" not in text
+
+
+def _ci() -> dict:
+    return yaml.safe_load(CI_FILE.read_text())
+
+
+def _job_needs(job_name: str) -> list[str]:
+    """Return normalized job names from a job's needs list."""
+    names: list[str] = []
+    for item in _ci()[job_name].get("needs", []):
+        names.append(item["job"] if isinstance(item, dict) else item)
+    return names
+
+
+def test_requirements_dev_pins_supported_toolchain() -> None:
+    """Development pins match HA 2026.12.4 and the CI tool versions."""
+    lines = set(Path("requirements-dev.txt").read_text().splitlines())
+    assert {
+        "homeassistant==2026.12.4",
+        "pytest-homeassistant[bluetooth]==2026.12.4",
+        "ruff==0.17.8",
+        "mypy==2.5.0",
+        "bandit==1.9.4",
+    } <= lines
+
+
+def test_lint_uses_single_source_requirements_dev() -> None:
+    """Lint installs requirements-dev.txt instead of a second ruff pin."""
+    ci_text = CI_FILE.read_text()
+    assert "ruff==" not in ci_text
+    script = "\n".join(_ci()["lint"]["script"])
+    assert "requirements-dev.txt" in script
+
+
+def test_mypy_and_bandit_jobs_gate_releases() -> None:
+    """Static typing and security lint run in CI and block releases."""
+    ci = _ci()
+    for job_name, command in (
+        ("mypy", "mypy"),
+        ("bandit", "bandit -r custom_components/teamspeak"),
+    ):
+        assert job_name in ci, job_name
+        script = "\n".join(ci[job_name]["script"])
+        assert "requirements-dev.txt" in script
+        assert command in script
+        assert "--ignore-missing-imports" not in script
+        assert job_name in _job_needs("create-release")
+        assert job_name in _job_needs("mirror-github")
+
+
+def test_hassfest_pinned_and_latest_is_non_blocking() -> None:
+    """Pinned hassfest gates releases; latest runs informatively only."""
+    ci = _ci()
+    assert (
+        ci["hassfest"]["image"]["name"] == "ghcr.io/home-assistant/hassfest:2026.12.4"
+    )
+    latest = ci["hassfest-latest"]
+    assert latest["image"]["name"] == "ghcr.io/home-assistant/hassfest:latest"
+    assert latest["allow_failure"] is True
+    assert "hassfest-latest" not in _job_needs("create-release")
+    assert "hassfest-latest" not in _job_needs("mirror-github")
+
+
+def test_pip_audit_runs_informatively_in_isolated_venv() -> None:
+    """pip-audit reports dependency advisories without breaking core pins."""
+    ci = _ci()
+    job = ci["pip-audit"]
+    assert job["allow_failure"] is True
+    script = "\n".join(job["script"])
+    assert "pip-audit==" in script
+    assert "venv" in script
+    assert "requirements-dev.txt" in script
+    assert "pip-audit" not in _job_needs("create-release")
+    assert "pip-audit" not in _job_needs("mirror-github")
+    assert "pip-audit" not in Path("requirements-dev.txt").read_text()
+
+
+def test_mirror_reads_token_from_env_without_storing_it_on_disk() -> None:
+    """No credential store and no .git-credentials file with the token."""
+    text = CI_FILE.read_text()
+    assert "credential.helper store" not in text
+    assert ".git-credentials" not in text
+    before_script = "\n".join(_ci()["mirror-github"]["before_script"])
+    assert "credential.helper" in before_script
+    assert "${GITHUB_TOKEN}" in before_script
+    assert "https://x-access-token:" not in before_script
