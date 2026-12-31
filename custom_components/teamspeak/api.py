@@ -169,12 +169,14 @@ class TeamspeakApiClient:
         username: str,
         password: str,
         port: int = PORT,
+        virtual_server_id: int = VIRTUAL_SERVER_ID,
     ) -> None:
         """Initialize the API client."""
         self._host = host.strip()
         self._username = username
         self._password = password
         self._port = port
+        self._virtual_server_id = virtual_server_id
         self._session: tuple[asyncio.StreamReader, asyncio.StreamWriter] | None = None
         self._lock = asyncio.Lock()
 
@@ -220,7 +222,7 @@ class TeamspeakApiClient:
             try:
                 async with asyncio.timeout(TIMEOUT):
                     reader, writer = self._session or await self._open_session()
-                    await _execute(reader, writer, f"use sid={VIRTUAL_SERVER_ID}")
+                    await _execute(reader, writer, f"use sid={self._virtual_server_id}")
                     serverinfo_rows = await _execute(reader, writer, "serverinfo")
                     clients = await _execute(reader, writer, "clientlist")
                     channels = await _execute(reader, writer, "channellist")

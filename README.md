@@ -147,8 +147,10 @@ Configuration is done in the UI:
 
 1. Go to **Settings -> Devices & services -> Add integration** and search for
    **Teamspeak 3 Server**.
-2. Enter the host, the ServerQuery port (default `10011`) and the ServerQuery
-   credentials.
+2. Enter the host, the ServerQuery port (default `10011`), the virtual server ID
+   (ServerQuery `sid`, default `1`) and the ServerQuery credentials. On a
+   TeamSpeak instance hosting several virtual servers, set the `sid` of the
+   virtual server you want to monitor; leave `1` for single-server instances.
 3. The generated credentials for the ServerQuery admin account are shown in the
    TeamSpeak server log after the first start. The values below are
    placeholders; use the values from your own server log:
@@ -164,6 +166,13 @@ The `apikey` printed by TeamSpeak is not used by this integration.
 
 If the credentials stop working, Home Assistant starts a re-authentication
 flow. The sensor becomes unavailable while the server cannot be queried.
+
+To change the host, ServerQuery port or virtual server ID (`sid`) of an existing
+entry without deleting it, open **Settings -> Devices & services -> Teamspeak 3
+Server**, open the three-dot menu on the integration entry and choose
+**Reconfigure** (Neu konfigurieren). The integration validates the new settings
+with the stored credentials and reloads the entry. To change the ServerQuery
+username or password, use **Re-authenticate**.
 
 ## Local development
 

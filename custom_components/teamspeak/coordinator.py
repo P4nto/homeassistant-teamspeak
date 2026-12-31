@@ -14,13 +14,14 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import (
     PORT,
+    VIRTUAL_SERVER_ID,
     TeamspeakApiClient,
     TeamspeakApiClientAuthenticationError,
     TeamspeakApiClientCommunicationError,
     TeamspeakApiClientError,
     TeamspeakData,
 )
-from .const import DOMAIN
+from .const import CONF_VIRTUAL_SERVER_ID, DOMAIN
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -44,6 +45,9 @@ class TeamspeakDataUpdateCoordinator(DataUpdateCoordinator[TeamspeakData]):
             config_entry.data[CONF_USERNAME],
             config_entry.data[CONF_PASSWORD],
             port=config_entry.data.get(CONF_PORT, PORT),
+            virtual_server_id=config_entry.data.get(
+                CONF_VIRTUAL_SERVER_ID, VIRTUAL_SERVER_ID
+            ),
         )
         super().__init__(
             hass,
