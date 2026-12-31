@@ -29,8 +29,8 @@ COORDINATOR_CLIENT = "custom_components.teamspeak.coordinator.TeamspeakApiClient
 async def test_user_flow(hass):
     """Test a successful user flow."""
     with (
-        patch(CONFIG_FLOW_CLIENT) as client_class,
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
     ):
         client_class.return_value.get_data.return_value = SERVER_DATA
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
@@ -51,14 +51,14 @@ async def test_user_flow(hass):
     client_class.assert_called_once_with(
         "127.0.0.1", "serveradmin", "secret", port=10011
     )
-    client_class.return_value.close.assert_called_once()
+    client_class.return_value.close.assert_awaited_once()
 
 
 async def test_user_flow_custom_port(hass):
     """Test that a custom ServerQuery port is stored and used."""
     with (
-        patch(CONFIG_FLOW_CLIENT) as client_class,
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
     ):
         client_class.return_value.get_data.return_value = SERVER_DATA
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
@@ -80,8 +80,8 @@ async def test_user_flow_custom_port(hass):
 async def test_user_flow_defaults_port(hass):
     """Test that entries without a port use the ServerQuery default."""
     with (
-        patch(CONFIG_FLOW_CLIENT) as client_class,
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
     ):
         client_class.return_value.get_data.return_value = SERVER_DATA
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
@@ -103,8 +103,8 @@ async def test_user_flow_defaults_port(hass):
 async def test_user_flow_without_unique_identifier_uses_host(hass):
     """Test setup of a server that returns no unique identifier."""
     with (
-        patch(CONFIG_FLOW_CLIENT) as client_class,
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
     ):
         client_class.return_value.get_data.return_value = SERVER_DATA_WITHOUT_UNIQUE_ID
         coordinator_client_class.return_value.get_data.return_value = (
@@ -124,7 +124,7 @@ async def test_user_flow_without_unique_identifier_uses_host(hass):
 
 async def test_user_flow_authentication_error(hass):
     """Test invalid credentials."""
-    with patch(CONFIG_FLOW_CLIENT) as client_class:
+    with patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.side_effect = (
             TeamspeakApiClientAuthenticationError
         )
@@ -141,7 +141,7 @@ async def test_user_flow_authentication_error(hass):
 
 async def test_user_flow_connection_error(hass):
     """Test a connection error."""
-    with patch(CONFIG_FLOW_CLIENT) as client_class:
+    with patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.side_effect = (
             TeamspeakApiClientCommunicationError
         )
@@ -165,7 +165,7 @@ async def test_user_flow_already_configured(hass):
     )
     entry.add_to_hass(hass)
 
-    with patch(CONFIG_FLOW_CLIENT) as client_class:
+    with patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -184,8 +184,8 @@ async def test_reauth_flow(hass):
     entry.add_to_hass(hass)
 
     with (
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
-        patch(CONFIG_FLOW_CLIENT) as flow_client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as flow_client_class,
     ):
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
         flow_client_class.return_value.get_data.return_value = SERVER_DATA
@@ -236,7 +236,7 @@ async def test_reauth_flow_aborts_on_unique_id_collision(hass):
     )
     reauth_entry.add_to_hass(hass)
 
-    with patch(CONFIG_FLOW_CLIENT) as client_class:
+    with patch(CONFIG_FLOW_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
 
         result = await hass.config_entries.flow.async_init(
@@ -264,8 +264,8 @@ async def test_reauth_flow_invalid_credentials(hass):
     entry.add_to_hass(hass)
 
     with (
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
-        patch(CONFIG_FLOW_CLIENT) as flow_client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as flow_client_class,
     ):
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
         flow_client_class.return_value.get_data.side_effect = (
@@ -300,8 +300,8 @@ async def test_reauth_flow_connection_error(hass):
     entry.add_to_hass(hass)
 
     with (
-        patch(COORDINATOR_CLIENT) as coordinator_client_class,
-        patch(CONFIG_FLOW_CLIENT) as flow_client_class,
+        patch(COORDINATOR_CLIENT, autospec=True) as coordinator_client_class,
+        patch(CONFIG_FLOW_CLIENT, autospec=True) as flow_client_class,
     ):
         coordinator_client_class.return_value.get_data.return_value = SERVER_DATA
         flow_client_class.return_value.get_data.side_effect = (

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from typing import Any, TypedDict
-
-import ts3
+from typing import TypedDict
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -13,7 +12,25 @@ PORT = 10011
 TIMEOUT = 10
 VIRTUAL_SERVER_ID = 1
 
-_AUTH_ERROR_IDS = {"520", "527"}
+_AUTH_ERROR_IDS = {520, 527}
+_STREAM_LIMIT = 1024 * 1024
+_LINE_END = b"\n\r"
+
+# Official TeamSpeak 3 ServerQuery escape table (https://www.teamspeak.com).
+_ESCAPE_MAP = {
+    "\\": "\\\\",
+    "/": "\\/",
+    " ": "\\s",
+    "|": "\\p",
+    "\a": "\\a",
+    "\b": "\\b",
+    "\f": "\\f",
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+    "\v": "\\v",
+}
+_UNESCAPE_MAP = {escaped[1]: raw for raw, escaped in _ESCAPE_MAP.items()}
 
 
 class TeamspeakApiClientError(Exception):
@@ -26,6 +43,14 @@ class TeamspeakApiClientAuthenticationError(TeamspeakApiClientError):
 
 class TeamspeakApiClientCommunicationError(TeamspeakApiClientError):
     """Raised when the TeamSpeak server cannot be reached or queried."""
+
+
+class _ServerQueryError(Exception):
+    """Internal ServerQuery error response with numeric id and decoded message."""
+
+    def __init__(self, error_id: int, message: str) -> None:
+        super().__init__(f"id={error_id} msg={message}")
+        self.error_id = error_id
 
 
 class TeamspeakServerInfo(TypedDict):
@@ -65,35 +90,78 @@ def _as_int(value: str | None) -> int | None:
         return None
 
 
-def _is_auth_error(error: ts3.query.TS3QueryError) -> bool:
-    """Return whether a ServerQuery error is an authentication error."""
-    try:
-        response = getattr(error, "resp", None)
-        error_obj = getattr(response, "error", None)
-        error_id = error_obj.get("id") if hasattr(error_obj, "get") else None
-    except Exception:
-        return False
-    return str(error_id) in _AUTH_ERROR_IDS
+def _escape(value: str) -> str:
+    """Escape a value according to the TeamSpeak 3 ServerQuery rules."""
+    return "".join(_ESCAPE_MAP.get(char, char) for char in value)
 
 
-def _error_message(error: ts3.query.TS3QueryError) -> str:
-    """Render a ServerQuery error even when its response is malformed."""
-    try:
-        return str(error)
-    except Exception:
-        return "malformed ServerQuery error"
+def _unescape(value: str) -> str:
+    """Unescape a ServerQuery value in a single pass."""
+    result: list[str] = []
+    index = 0
+    length = len(value)
+    while index < length:
+        char = value[index]
+        if char == "\\" and index + 1 < length:
+            following = value[index + 1]
+            if following in _UNESCAPE_MAP:
+                result.append(_UNESCAPE_MAP[following])
+                index += 2
+                continue
+        result.append(char)
+        index += 1
+    return "".join(result)
 
 
-def _close_session(session: ts3.query.TS3Connection) -> None:
-    """Close a session without masking the original error."""
-    try:
-        session.close()
-    except Exception:
-        _LOGGER.debug("Error while closing the TeamSpeak session", exc_info=True)
+def _parse_properties(line: str) -> dict[str, str]:
+    """Parse a space-separated ServerQuery property list into a dict."""
+    props: dict[str, str] = {}
+    for item in line.split(" "):
+        if not item:
+            continue
+        key, _, value = item.partition("=")
+        props[key] = _unescape(value)
+    return props
+
+
+async def _read_line(reader: asyncio.StreamReader) -> str:
+    """Read one \\n\\r-terminated line and decode it tolerantly."""
+    raw = await reader.readuntil(_LINE_END)
+    return raw[: -len(_LINE_END)].decode("utf-8", errors="replace")
+
+
+async def _execute(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    command: str,
+) -> list[dict[str, str]]:
+    """Send one command and return its data rows up to the error terminator."""
+    writer.write(command.encode("utf-8") + _LINE_END)
+    await writer.drain()
+
+    lines: list[str] = []
+    while True:
+        line = await _read_line(reader)
+        if line == "error" or line.startswith("error "):
+            props = _parse_properties(line[6:] if line.startswith("error ") else "")
+            try:
+                error_id = int(props["id"])
+            except (KeyError, ValueError) as err:
+                raise ValueError("Malformed ServerQuery error response") from err
+            if error_id != 0:
+                raise _ServerQueryError(error_id, props.get("msg", ""))
+            return [
+                _parse_properties(item)
+                for entry in lines
+                for item in entry.split("|")
+                if item
+            ]
+        if line and not line.startswith("notify"):
+            lines.append(line)
 
 
 class TeamspeakApiClient:
-    """Client for the TeamSpeak 3 ServerQuery interface."""
+    """Asynchronous client for the TeamSpeak 3 ServerQuery interface."""
 
     def __init__(
         self,
@@ -107,86 +175,93 @@ class TeamspeakApiClient:
         self._username = username
         self._password = password
         self._port = port
-        self._session: ts3.query.TS3Connection | None = None
+        self._session: tuple[asyncio.StreamReader, asyncio.StreamWriter] | None = None
+        self._lock = asyncio.Lock()
 
-    def _open_session(self) -> ts3.query.TS3Connection:
-        """Open and authenticate a ServerQuery session."""
-        session = ts3.query.TS3Connection()
+    async def _open_session(
+        self,
+    ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        """Open a TCP connection, read the banner and log in."""
+        reader, writer = await asyncio.open_connection(
+            self._host, self._port, limit=_STREAM_LIMIT
+        )
+        self._session = (reader, writer)
+        await _read_line(reader)
+        await _read_line(reader)
+        await _execute(
+            reader,
+            writer,
+            "login "
+            f"client_login_name={_escape(self._username)} "
+            f"client_login_password={_escape(self._password)}",
+        )
+        return reader, writer
+
+    def _drop_session(self) -> None:
+        """Drop and close the current transport synchronously without raising."""
+        session = self._session
+        self._session = None
+        if session is None:
+            return
+        _, writer = session
         try:
-            session.open(self._host, self._port, timeout=TIMEOUT)
-            session.login(
-                client_login_name=self._username,
-                client_login_password=self._password,
-            )
-        except ts3.query.TS3QueryError as err:
-            _close_session(session)
-            if _is_auth_error(err):
-                raise TeamspeakApiClientAuthenticationError(
-                    "The TeamSpeak ServerQuery credentials were rejected"
-                ) from err
-            raise TeamspeakApiClientCommunicationError(
-                f"TeamSpeak ServerQuery error: {_error_message(err)}"
-            ) from err
-        except (OSError, TimeoutError, ts3.query.TS3RecvError) as err:
-            _close_session(session)
-            raise TeamspeakApiClientCommunicationError(
-                f"Could not connect to the TeamSpeak server: {err}"
-            ) from err
-        except Exception as err:
-            _close_session(session)
-            _LOGGER.debug(
-                "Unexpected error while connecting to TeamSpeak", exc_info=True
-            )
-            raise TeamspeakApiClientCommunicationError(
-                f"Unexpected error while connecting to the TeamSpeak server: {err}"
-            ) from err
+            writer.close()
+        except Exception:
+            _LOGGER.debug("Error while closing the TeamSpeak transport", exc_info=True)
 
-        self._session = session
-        return session
+    async def get_data(self) -> TeamspeakData:
+        """Fetch the current server state asynchronously.
 
-    def get_data(self) -> TeamspeakData:
-        """Fetch the current server state.
-
-        This method performs blocking network I/O and must be called in an
-        executor thread.
+        Every network step shares one overall TIMEOUT budget. Any failure or
+        cancellation closes and drops the session so a broken or half-selected
+        connection is never reused.
         """
-        session = self._session or self._open_session()
-
-        try:
-            session.use(sid=VIRTUAL_SERVER_ID)
-            serverinfo: dict[str, Any] = session.serverinfo().parsed[0]
-            clients = session.clientlist().parsed or []
-            channels = session.channellist().parsed or []
-        except ts3.query.TS3QueryError as err:
-            self.close()
-            if _is_auth_error(err):
-                raise TeamspeakApiClientAuthenticationError(
-                    "The TeamSpeak ServerQuery credentials were rejected"
+        async with self._lock:
+            try:
+                async with asyncio.timeout(TIMEOUT):
+                    reader, writer = self._session or await self._open_session()
+                    await _execute(reader, writer, f"use sid={VIRTUAL_SERVER_ID}")
+                    serverinfo_rows = await _execute(reader, writer, "serverinfo")
+                    clients = await _execute(reader, writer, "clientlist")
+                    channels = await _execute(reader, writer, "channellist")
+                    serverinfo = serverinfo_rows[0]
+            except asyncio.CancelledError:
+                self._drop_session()
+                raise
+            except TimeoutError as err:
+                self._drop_session()
+                raise TeamspeakApiClientCommunicationError(
+                    "Timed out communicating with the TeamSpeak server"
                 ) from err
-            raise TeamspeakApiClientCommunicationError(
-                f"TeamSpeak ServerQuery error: {_error_message(err)}"
-            ) from err
-        except (
-            IndexError,
-            KeyError,
-            OSError,
-            TimeoutError,
-            TypeError,
-            ValueError,
-            ts3.query.TS3RecvError,
-        ) as err:
-            self.close()
-            raise TeamspeakApiClientCommunicationError(
-                f"Could not read data from the TeamSpeak server: {err}"
-            ) from err
-        except Exception as err:
-            self.close()
-            _LOGGER.debug(
-                "Unexpected error while reading TeamSpeak data", exc_info=True
-            )
-            raise TeamspeakApiClientCommunicationError(
-                f"Unexpected error while reading data from the TeamSpeak server: {err}"
-            ) from err
+            except _ServerQueryError as err:
+                self._drop_session()
+                if err.error_id in _AUTH_ERROR_IDS:
+                    raise TeamspeakApiClientAuthenticationError(
+                        "The TeamSpeak ServerQuery credentials were rejected"
+                    ) from err
+                raise TeamspeakApiClientCommunicationError(
+                    f"TeamSpeak ServerQuery error: {err}"
+                ) from err
+            except (
+                OSError,
+                EOFError,
+                asyncio.LimitOverrunError,
+                IndexError,
+                KeyError,
+                ValueError,
+            ) as err:
+                self._drop_session()
+                raise TeamspeakApiClientCommunicationError(
+                    f"Could not read data from the TeamSpeak server: {err}"
+                ) from err
+            except Exception as err:
+                self._drop_session()
+                _LOGGER.debug(
+                    "Unexpected error while querying TeamSpeak", exc_info=True
+                )
+                raise TeamspeakApiClientCommunicationError(
+                    "Unexpected error while communicating with the TeamSpeak server"
+                ) from err
 
         version = str(serverinfo.get("virtualserver_version") or "").split(maxsplit=1)
         active_clients = sum(
@@ -220,14 +295,19 @@ class TeamspeakApiClient:
             "channels": list(channels),
         }
 
-    def close(self) -> None:
-        """Close the ServerQuery session."""
-        if self._session is None:
-            return
+    async def close(self) -> None:
+        """Close the ServerQuery session without blocking or raising.
 
+        Intentionally does not acquire the update lock so an in-flight hanging
+        poll is never deadlocked and cannot delay session teardown.
+        """
         session = self._session
-        self._session = None
+        if session is None:
+            return
+        _, writer = session
         try:
-            session.quit()
+            writer.write(b"quit\n\r")
+            await asyncio.wait_for(writer.drain(), timeout=1)
         except Exception:
-            _LOGGER.debug("Error while closing the TeamSpeak session", exc_info=True)
+            _LOGGER.debug("Error while sending quit to TeamSpeak", exc_info=True)
+        self._drop_session()

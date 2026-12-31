@@ -33,7 +33,7 @@ async def test_sensor_state_and_attributes(hass):
     )
     entry.add_to_hass(hass)
 
-    with patch(COORDINATOR_CLIENT) as client_class:
+    with patch(COORDINATOR_CLIENT, autospec=True) as client_class:
         client_class.return_value.get_data.return_value = SERVER_DATA
 
         assert await hass.config_entries.async_setup(entry.entry_id)

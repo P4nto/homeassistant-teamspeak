@@ -27,6 +27,19 @@ Assistant, your local network or a VPN, and use a dedicated ServerQuery account
 with only the permissions required to query the virtual server. The integration
 cannot encrypt this connection.
 
+- **Update the server to TeamSpeak 3 Server 3.13.9 or newer.** Version 3.13.8
+  (TS-SA-2026-001) fixes CVE-2026-4390, CVE-2026-4391 and CVE-2026-4392, and
+  3.13.9 fixes a remaining variant of CVE-2026-4391 in ECC key parsing. Older
+  servers are vulnerable even if they are only reachable locally.
+- **Restrict port `10011` to the Home Assistant host.** Use a host firewall and
+  TeamSpeak's `query_ip_allowlist.txt` so only Home Assistant's IP address may
+  open ServerQuery connections.
+- **Do not use `serveradmin` for Home Assistant.** Create a dedicated ServerQuery
+  login (for example with the query permissions `b_serverquery_login`,
+  `i_serverquery_login` and read-only query permissions on the target virtual
+  server). Rotate the `serveradmin` password if it was previously sent over an
+  untrusted network, because query logins travel unencrypted.
+
 ## Platforms
 
 Platform | Description
@@ -125,9 +138,8 @@ custom_components/teamspeak/
     └── en.json
 ```
 
-Home Assistant installs the Python dependency (`ts3`) from `manifest.json`
-automatically. The `telnetlib` compatibility package required by `ts3` on
-Python 3.13+ is already shipped by Home Assistant.
+The integration uses a native asynchronous ServerQuery client and has no
+external Python dependencies to install.
 
 ## Configuration
 

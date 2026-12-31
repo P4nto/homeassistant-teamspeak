@@ -11,6 +11,34 @@ GitHub. Earlier releases are listed on the
 and the
 [GitHub releases page](https://github.com/P4nto/homeassistant-teamspeak/releases).
 
+## [Unreleased]
+
+### Changed
+
+- Replaced the unmaintained `ts3` / `telnetlib` library with a native
+  asynchronous ServerQuery client. Polls no longer block the executor, enforce
+  one overall timeout, reuse one session per entry and close broken sessions
+  immediately so the next update reconnects cleanly.
+- `manifest.json` no longer installs `ts3` (and its legacy `standard-telnetlib`
+  dependency) and declares `connectivity: ["network"]` for the Marketplace.
+
+### Fixed
+
+- Install `pytest-homeassistant` with the `bluetooth` extra in
+  `requirements-dev.txt` so test and CI environments get the pinned
+  `habluetooth` version expected by its bluetooth fixtures instead of the
+  latest unpinned release.
+
+### Security
+
+- Escaped `login` parameters and unescaped responses in a single pass following
+  the official TeamSpeak 3 ServerQuery table, preventing command injection and
+  corrupted values containing literal `\s` sequences.
+- Documented the required TeamSpeak Server update to `3.13.9` or newer
+  (CVE-2026-4391 remaining variant, TS-SA-2026-001), `query_ip_allowlist.txt` /
+  firewall restrictions on port `10011` and a dedicated minimal ServerQuery
+  account instead of `serveradmin`.
+
 ## [0.5.3] - 2026-11-26
 
 ### Changed

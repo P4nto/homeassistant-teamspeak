@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.selector import (
@@ -167,8 +167,6 @@ class TeamspeakFlowHandler(ConfigFlow, domain=DOMAIN):
         """Validate the credentials and return the server data."""
         client = TeamspeakApiClient(host, username, password, port=port)
         try:
-            data = await self.hass.async_add_executor_job(client.get_data)
+            return await client.get_data()
         finally:
-            await self.hass.async_add_executor_job(client.close)
-
-        return data
+            await client.close()
