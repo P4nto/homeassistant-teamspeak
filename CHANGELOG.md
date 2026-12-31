@@ -22,6 +22,13 @@ and the
 - `manifest.json` no longer installs `ts3` (and its legacy `standard-telnetlib`
   dependency) and declares `connectivity: ["network"]` for the Marketplace.
 
+### Fixed
+
+- Install `pytest-homeassistant` with the `bluetooth` extra in
+  `requirements-dev.txt` so test and CI environments get the pinned
+  `habluetooth` version expected by its bluetooth fixtures instead of the
+  latest unpinned release.
+
 ### Security
 
 - Escaped `login` parameters and unescaped responses in a single pass following

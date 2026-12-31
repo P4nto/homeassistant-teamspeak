@@ -56,6 +56,17 @@ def test_requirements_dev_has_no_ts3() -> None:
     assert "ts3" not in text
 
 
+def test_requirements_dev_installs_pytest_homeassistant_bluetooth_extra() -> None:
+    """pytest-homeassistant[bluetooth] pins habluetooth to a compatible release.
+
+    Without the extra, home-assistant-bluetooth only requires habluetooth>=4.0
+    and pip pulls a newer major version whose util.recover_adapter no longer
+    matches pytest-homeassistant's autouse bluetooth fixtures.
+    """
+    lines = Path("requirements-dev.txt").read_text().splitlines()
+    assert any(line.startswith("pytest-homeassistant[bluetooth]==") for line in lines)
+
+
 def test_readme_does_not_overstate_uptime_localization() -> None:
     """Uptime labels are built in for German and English only."""
     text = Path("README.md").read_text()
