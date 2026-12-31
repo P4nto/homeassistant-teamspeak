@@ -11,7 +11,7 @@ GitHub. Earlier releases are listed on the
 and the
 [GitHub releases page](https://github.com/P4nto/homeassistant-teamspeak/releases).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-31
 
 ### Added
 
