@@ -1,7 +1,8 @@
 # Developing with Visual Studio Code and devcontainers
 
 The devcontainer provides a Python 3.14 environment with Home Assistant
-2026.11.0, the integration dependencies, Ruff and the test dependencies.
+2026.12.4, the integration dependencies, Ruff, mypy, Bandit and the test
+dependencies.
 
 ## Prerequisites
 
@@ -31,6 +32,8 @@ Task | Description
 Run Home Assistant on port 9123 | Start Home Assistant with the integration and the configuration in `.devcontainer/configuration.yaml`.
 Check Home Assistant configuration | Validate the Home Assistant configuration.
 Lint integration | Run Ruff against the repository.
+Type-check integration | Run mypy against `custom_components/teamspeak`.
+Security check integration | Run Bandit against `custom_components/teamspeak`.
 Run tests | Run the pytest-homeassistant test suite.
 
 Home Assistant is available at <http://localhost:9123>.
@@ -42,5 +45,7 @@ Home Assistant is available at <http://localhost:9123>.
 .venv/bin/hass -c .devcontainer --script check_config
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
+.venv/bin/mypy
+.venv/bin/bandit -r custom_components/teamspeak
 .venv/bin/pytest
 ```

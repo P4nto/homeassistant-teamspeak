@@ -43,9 +43,25 @@ lint:
   image: "$PYTHON_IMAGE"
   script:
     - python -m pip install --upgrade pip
-    - python -m pip install "ruff==0.17.2"
+    - python -m pip install --requirement requirements-dev.txt
     - ruff check .
     - ruff format --check .
+
+mypy:
+  stage: lint
+  image: "$PYTHON_IMAGE"
+  script:
+    - python -m pip install --upgrade pip
+    - python -m pip install --requirement requirements-dev.txt
+    - mypy
+
+bandit:
+  stage: lint
+  image: "$PYTHON_IMAGE"
+  script:
+    - python -m pip install --upgrade pip
+    - python -m pip install --requirement requirements-dev.txt
+    - bandit -r custom_components/teamspeak
 
 test:
   stage: test
@@ -74,10 +90,32 @@ test:
 hassfest:
   stage: validate
   image:
-    name: "ghcr.io/home-assistant/hassfest:2026.11.0"
+    name: "ghcr.io/home-assistant/hassfest:2026.12.4"
     entrypoint: [""]
   script:
     - /usr/src/homeassistant/script/hassfest/docker/entrypoint.sh
+
+hassfest-latest:
+  stage: validate
+  image:
+    name: "ghcr.io/home-assistant/hassfest:latest"
+    entrypoint: [""]
+  allow_failure: true
+  script:
+    - /usr/src/homeassistant/script/hassfest/docker/entrypoint.sh
+
+# Informative dependency audit: Home Assistant core pins (orjson, pillow) have
+# known advisories without a fixed release compatible with core pins yet.
+# Runs in its own venv so pip-audit never conflicts with core dependency pins.
+pip-audit:
+  stage: validate
+  image: "$PYTHON_IMAGE"
+  allow_failure: true
+  script:
+    - python -m pip install --upgrade pip
+    - python -m venv /tmp/pip-audit-venv
+    - /tmp/pip-audit-venv/bin/python -m pip install "pip-audit==2.10.1"
+    - /tmp/pip-audit-venv/bin/python -m pip_audit --requirement requirements-dev.txt
 
 check-version:
   stage: validate
@@ -115,6 +153,8 @@ create-release:
   interruptible: false
   needs:
     - lint
+    - mypy
+    - bandit
     - test
     - hassfest
     - check-version
@@ -166,6 +206,8 @@ mirror-github:
   resource_group: github-mirror
   needs:
     - job: lint
+    - job: mypy
+    - job: bandit
     - job: test
     - job: hassfest
     - job: check-version
@@ -186,10 +228,10 @@ mirror-github:
     - test -n "${GITHUB_TOKEN:?GITHUB_TOKEN is required; see release-preflight}"
     - git config --global user.name "GitLab CI"
     - git config --global user.email "ci@gitlab.p4nto.de"
+    # Shell helper expands GITHUB_TOKEN only in memory when git invokes it;
+    # no credential file is written and remote URLs stay token-free.
     - |
-      git config --global credential.helper store
-      printf 'https://x-access-token:%s@github.com\n' "$GITHUB_TOKEN" > "$HOME/.git-credentials"
-      chmod 600 "$HOME/.git-credentials"
+      git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=${GITHUB_TOKEN}"; }; f'
     - |
       git remote remove github 2>/dev/null || true
       git remote add github "https://github.com/${GITHUB_REPOSITORY}.git"
@@ -228,5 +270,3 @@ mirror-github:
             "${RELEASE_API}" > /dev/null
         fi
       fi
-  after_script:
-    - rm -f "$HOME/.git-credentials"

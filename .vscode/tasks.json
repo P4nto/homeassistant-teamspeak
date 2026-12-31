@@ -20,6 +20,18 @@
             "problemMatcher": []
         },
         {
+            "label": "Type-check integration",
+            "type": "shell",
+            "command": ".venv/bin/mypy",
+            "problemMatcher": []
+        },
+        {
+            "label": "Security check integration",
+            "type": "shell",
+            "command": ".venv/bin/bandit -r custom_components/teamspeak",
+            "problemMatcher": []
+        },
+        {
             "label": "Run tests",
             "type": "shell",
             "command": ".venv/bin/pytest",

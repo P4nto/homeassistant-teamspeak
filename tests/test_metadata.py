@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 GITHUB_REPO = "https://github.com/P4nto/homeassistant-teamspeak"
@@ -84,3 +85,78 @@ def test_status_state_translations_cover_supported_states() -> None:
         data = json.loads((base / relative).read_text())
         state_map = data["entity"]["sensor"]["status"]["state"]
         assert set(state_map) == expected
+
+
+def test_mypy_config_checks_annotated_integration() -> None:
+    """pyproject.toml configures strict-enough mypy defaults for the package."""
+    pyproject = tomllib.loads(Path("pyproject.toml").read_text())
+    mypy = pyproject["tool"]["mypy"]
+    assert mypy["python_version"] == "3.14"
+    assert mypy["files"] == ["custom_components/teamspeak"]
+    assert mypy["check_untyped_defs"] is True
+    assert mypy["no_implicit_optional"] is True
+    assert mypy.get("ignore_missing_imports", False) is False
+
+
+def _strip_marketplace_excluded(readme: str) -> str:
+    """Apply HA 2026.12 Marketplace exclude markers (outside code blocks)."""
+    kept: list[str] = []
+    excluded_depth = 0
+    in_fence = False
+    fence_marker = ""
+    for line in readme.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            if not in_fence:
+                in_fence = True
+                fence_marker = stripped[:3]
+            elif stripped.startswith(fence_marker):
+                in_fence = False
+            if excluded_depth == 0:
+                kept.append(line)
+            continue
+
+        if not in_fence:
+            if "<!-- ha-marketplace:exclude-start -->" in line:
+                excluded_depth += 1
+                continue
+            if "<!-- ha-marketplace:exclude-end -->" in line:
+                assert excluded_depth > 0, "end marker without start marker"
+                excluded_depth -= 1
+                continue
+        if excluded_depth == 0:
+            kept.append(line)
+
+    assert excluded_depth == 0, "unclosed ha-marketplace:exclude-start marker"
+    return "\n".join(kept)
+
+
+def test_readme_marketplace_markers_hide_git_only_sections() -> None:
+    """Installation and local development are excluded from Marketplace."""
+    text = Path("README.md").read_text()
+    assert text.count("<!-- ha-marketplace:exclude-start -->") >= 1
+    marketplace_view = _strip_marketplace_excluded(text)
+    assert "## Installation" not in marketplace_view
+    assert "## Local development" not in marketplace_view
+    assert "## Configuration" in marketplace_view
+    assert "## Security" in marketplace_view
+    # GitHub rendering still shows everything between the HTML comments.
+    assert "## Installation" in text and "## Local development" in text
+
+
+def test_dev_docs_reference_pinned_ha_and_mypy_bandit() -> None:
+    """README, devcontainer docs and tasks mention HA 2026.12.4, mypy, bandit."""
+    for relative in ("README.md", ".devcontainer/README.md", "CONTRIBUTING.md"):
+        text = Path(relative).read_text()
+        assert "mypy" in text, relative
+        assert "bandit -r custom_components/teamspeak" in text, relative
+
+    assert "2026.12.4" in Path(".devcontainer/README.md").read_text()
+    assert "2026.12.4" in Path("README.md").read_text()
+    assert "2026.11.0" not in Path(".devcontainer/README.md").read_text()
+    assert "mypy" in Path(".devcontainer/setup.sh").read_text()
+
+    tasks = json.loads(Path(".vscode/tasks.json").read_text())["tasks"]
+    commands = "\n".join(task["command"] for task in tasks)
+    assert "mypy" in commands
+    assert "bandit -r custom_components/teamspeak" in commands

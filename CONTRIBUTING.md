@@ -23,16 +23,24 @@ Merge requests are the best way to propose changes to the codebase.
 
 ## Development checks
 
-The project uses [Ruff](https://docs.astral.sh/ruff/) and
+The project uses [Ruff](https://docs.astral.sh/ruff/), mypy, Bandit and
 [pytest-homeassistant](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant).
+Install the pinned tools with `pip install -r requirements-dev.txt`; that file
+is the single source of tool versions for local development and GitLab CI.
 
 ```bash
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
+.venv/bin/mypy
+.venv/bin/bandit -r custom_components/teamspeak
 .venv/bin/pytest
 ```
 
-The GitLab pipeline runs the same checks plus Hassfest.
+The GitLab pipeline runs the same checks plus Hassfest (`2026.12.4` pinned, plus
+an informative `hassfest-latest` job). It also runs `pip-audit` with
+`allow_failure: true` because Home Assistant core pins dependencies such as
+`orjson` and `pillow` with known advisories and no core-compatible fixed
+release; do not override Home Assistant's core pins to silence `pip-audit`.
 
 ## Release process
 

@@ -21,6 +21,9 @@ and the
   existing entry without deleting it.
 - Automatic migration of existing config entries to store `virtual_server_id: 1`
   (config entry `minor_version` 2).
+- GitLab CI jobs `mypy` and `bandit` (both required for releases), an informative
+  `hassfest-latest` job and an informative `pip-audit` dependency audit.
+- VS Code devcontainer tasks and commands for mypy and Bandit.
 
 ### Changed
 
@@ -42,6 +45,13 @@ and the
   immediately so the next update reconnects cleanly.
 - `manifest.json` no longer installs `ts3` (and its legacy `standard-telnetlib`
   dependency) and declares `connectivity: ["network"]` for the Marketplace.
+- Development dependencies updated to Home Assistant / pytest-homeassistant
+  `2026.12.4` and Ruff `0.17.8` (plus pinned mypy `2.5.0` and Bandit `1.9.4`).
+  `requirements-dev.txt` is now the single pin source for the CI `lint` job too.
+- Hassfest CI image pinned to `2026.12.4`. `README.md` marks GitHub-only
+  sections (`Installation`, `Local development`) with
+  `ha-marketplace:exclude-start` / `ha-marketplace:exclude-end` so Home
+  Assistant 2026.12+ hides redundant install steps in the Marketplace view.
 
 ### Fixed
 
@@ -52,6 +62,10 @@ and the
 
 ### Security
 
+- The `mirror-github` CI job no longer writes `GITHUB_TOKEN` to
+  `$HOME/.git-credentials` via `credential.helper store` (which survived
+  cancellations or timeouts) and no longer embeds it in URLs. A shell
+  credential helper reads the token from the environment in memory only.
 - Escaped `login` parameters and unescaped responses in a single pass following
   the official TeamSpeak 3 ServerQuery table, preventing command injection and
   corrupted values containing literal `\s` sequences.
